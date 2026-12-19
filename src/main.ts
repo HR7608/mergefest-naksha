@@ -40,6 +40,7 @@ import { setUpPlaceList } from './place-list.ts';
 import { buildReportIssueUrl } from './report-issue.ts';
 import { setUpPlaceSearch } from './place-search.ts';
 import { setUpPrint } from './print.ts';
+import { setUpTodayList } from './today-list.ts';
 import { rankPlaces, type Place, type PlaceCollection } from './places.ts';
 import { ResetNorthControl } from './reset-north-control.ts';
 import {
@@ -134,6 +135,8 @@ const listButton = document.querySelector<HTMLButtonElement>('#place-list-button
 const listDialog = document.querySelector<HTMLDialogElement>('#place-list')!;
 const placeNotice = document.querySelector<HTMLElement>('#place-notice')!;
 const printButton = document.querySelector<HTMLButtonElement>('#print-button')!;
+const todayButton = document.querySelector<HTMLButtonElement>('#today-button')!;
+const todayDialog = document.querySelector<HTMLDialogElement>('#today-list')!;
 const searchInput = document.querySelector<HTMLInputElement>('#place-search')!;
 const searchClear = document.querySelector<HTMLButtonElement>('#place-search-clear')!;
 const searchResults = document.querySelector<HTMLUListElement>('#place-search-results')!;
@@ -455,6 +458,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
     );
   }
   setUpPlaceList(listButton, listDialog, places.features, (place) => selectPlace(place, listButton));
+  setUpTodayList(todayButton, todayDialog, events, places.features, previewDay, (place) => selectPlace(place, todayButton));
   // Paper is white, so the printed map is always the light one.
   setUpPrint(printButton, places.features, basemap(mapRoot, false, places.features));
 
