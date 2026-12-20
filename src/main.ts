@@ -15,6 +15,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import './style.css';
 import eventsText from '../data/events.json?raw';
+import closuresText from '../data/closures.json?raw';
 import holidaysText from '../data/holidays.json?raw';
 import placesText from '../data/places.geojson?raw';
 import retiredPlaceIds from '../data/retired-place-ids.json';
@@ -24,6 +25,8 @@ import { basemap, campusTileUrls } from './basemap.ts';
 import { CAMPUS_CENTER, MAP_BOUNDS } from './campus.ts';
 import { CATEGORIES, type Category } from './categories.ts';
 import { openCategoryFilters } from './category-filters.ts';
+import { closureNote } from './closure-note.ts';
+import { closedText, type Closure } from './closures.ts';
 import { eventList } from './event-list.ts';
 import { watchEvents } from './event-watch.ts';
 import { formatDay, previewDayFrom, type CampusEvent } from './events.ts';
@@ -126,15 +129,18 @@ const places = JSON.parse(rawPlacesText) as PlaceCollection;
 const activePlaceIds = new Set(places.features.map((place) => place.properties.id));
 const rankedPlaces = rankPlaces(places);
 const events = JSON.parse(eventsText) as CampusEvent[];
+const closures = JSON.parse(closuresText) as Closure[];
 const holidays = JSON.parse(holidaysText) as Holiday[];
 // ?date=2026-12-20 previews that day's events instead of today's.
 const previewDay = previewDayFrom(location.search);
 // Draws what's on again on the map, if there is one.
 let redrawMapEvents: (() => void) | undefined;
-const eventWatch = watchEvents(events, previewDay, () => {
+const redrawEvents = () => {
   redrawMapEvents?.();
   refreshFallbackEvents();
-});
+};
+const eventWatch = watchEvents(events, previewDay, redrawEvents);
+const closureWatch = watchEvents(closures, previewDay, redrawEvents);
 
 function findPlace(id: string | undefined): Place | undefined {
   const currentId = id ? resolvePlaceId(id, activePlaceIds, retiredPlaceIds) : undefined;
@@ -170,6 +176,8 @@ const placeNotice = document.querySelector<HTMLElement>('#place-notice')!;
 const printButton = document.querySelector<HTMLButtonElement>('#print-button')!;
 const todayButton = document.querySelector<HTMLButtonElement>('#today-button')!;
 const todayDialog = document.querySelector<HTMLDialogElement>('#today-list')!;
+const closedButton = document.querySelector<HTMLButtonElement>('#closed-button')!;
+const closedDialog = document.querySelector<HTMLDialogElement>('#closed-list')!;
 const pinButton = document.querySelector<HTMLButtonElement>('#drop-pin-button')!;
 const searchInput = document.querySelector<HTMLInputElement>('#place-search')!;
 const searchClear = document.querySelector<HTMLButtonElement>('#place-search-clear')!;
@@ -411,7 +419,10 @@ function syncFallbackFromLocation(): void {
 
 // Timers are paused while a laptop sleeps, so check again when the page comes back.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') eventWatch.refresh();
+  if (document.visibilityState === 'visible') {
+    eventWatch.refresh();
+    closureWatch.refresh();
+  }
 });
 
 // Says which day is being previewed, with a way back to today.
@@ -431,6 +442,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
   showTextView();
   setUpPlaceSearch(searchInput, searchClear, searchResults, searchStatus, places.features, (place) => openFallbackPlace(place), openFallbackPin);
   setUpTodayList(todayButton, todayDialog, events, places.features, previewDay, (place) => openFallbackPlace(place));
+  setUpTodayList(closedButton, closedDialog, closures, places.features, previewDay, (place) => openFallbackPlace(place), closedText);
   savedPlacesUi = setUpSavedPlaces(
     savedPlaces,
     savedContainer,
@@ -551,7 +563,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
       ? ['all', categoryFilter, openNowFilter]
       : categoryFilter;
 
-    for (const layerId of ['places', 'place-icons', 'event-rings']) {
+    for (const layerId of ['places', 'place-icons', 'event-rings', 'closed-rings']) {
       if (map.getLayer(layerId)) {
         map.setFilter(layerId, combinedFilter);
       }
@@ -661,6 +673,24 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
           'circle-opacity': 0,
           'circle-stroke-width': 3,
           'circle-stroke-color': isDark ? '#ffa94d' : '#c2410c',
+        },
+      },
+      'places',
+    );
+
+    // A red ring, a little bigger, around each closed place.
+    map.addSource('closed-places', { type: 'geojson', data: closedPlaces() });
+    map.addLayer(
+      {
+        id: 'closed-rings',
+        type: 'circle',
+        source: 'closed-places',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 13, 18, 19],
+          'circle-color': isDark ? '#f87171' : '#b91c1c',
+          'circle-opacity': 0.2,
+          'circle-stroke-width': 3,
+          'circle-stroke-color': isDark ? '#f87171' : '#b91c1c',
         },
       },
       'places',
@@ -787,6 +817,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
   }
   setUpPlaceList(listButton, listDialog, places.features, (place) => selectPlace(place, listButton));
   setUpTodayList(todayButton, todayDialog, events, places.features, previewDay, (place) => selectPlace(place, todayButton));
+  setUpTodayList(closedButton, closedDialog, closures, places.features, previewDay, (place) => selectPlace(place, closedButton), closedText);
   // Paper is white, so the printed map is always the light one.
   setUpPrint(printButton, places.features, basemap(mapRoot, false, places.features));
 
@@ -921,7 +952,11 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
       map.setPaintProperty('place-labels', 'text-halo-color', isDark ? '#0c0c0c' : '#ffffff');
     }
     if (map.getLayer('event-rings')) {
-      map.setPaintProperty('event-rings', 'circle-stroke-color', isDark ? '#ffa94d' : '#c2410c');
+            map.setPaintProperty('event-rings', 'circle-stroke-color', isDark ? '#ffa94d' : '#c2410c');
+    }
+    if (map.getLayer('closed-rings')) {
+      map.setPaintProperty('closed-rings', 'circle-stroke-color', isDark ? '#f87171' : '#b91c1c');
+      map.setPaintProperty('closed-rings', 'circle-color', isDark ? '#f87171' : '#b91c1c');
     }
     loadCategoryIcons();
     if (usingRemoteStyle) updateBasemapTheme();
@@ -933,10 +968,17 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
     return { ...places, features: places.features.filter((place) => eventWatch.at(place.properties.id)) };
   }
 
+  /** The places that are closed. */
+  function closedPlaces(): PlaceCollection {
+    return { ...places, features: places.features.filter((place) => closureWatch.at(place.properties.id)) };
+  }
+
   redrawMapEvents = () => {
     map.getSource<GeoJSONSource>('event-places')?.setData(eventPlaces());
+    map.getSource<GeoJSONSource>('closed-places')?.setData(closedPlaces());
     const root = openedPopup?.isOpen() ? openedPopup.getElement().querySelector<HTMLElement>('.place') : undefined;
     if (!root || !openedPopup || !openedPlace) return;
+    replaceClosed(root, openedPlace, root.querySelector('.place-category')!);
     replaceEvents(root, openedPlace, root.querySelector('.place-category')!, root);
     keepPopupClear(openedPopup);
   };
@@ -1362,6 +1404,9 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
     tag.append(badge, label);
     root.append(title, tag);
 
+    const closed = placeClosedNote(place);
+    if (closed) root.append(closed);
+
     const list = placeEvents(place);
     if (list) root.append(list);
 
@@ -1383,6 +1428,21 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
 
     return { element: root, cleanup: () => window.clearInterval(timer) };
   }
+}
+
+/** The note that a place is closed, or nothing when it isn't closed today (or on the previewed day). */
+function placeClosedNote(place: Place): HTMLElement | undefined {
+  const here = closureWatch.at(place.properties.id);
+  return here && closureNote(here, previewDay ? null : Date.now());
+}
+
+/** Swaps a place's closed note for an up-to-date one, so an ended closure goes. */
+function replaceClosed(root: HTMLElement, place: Place, category: Element): void {
+  const old = root.querySelector('.place-closed');
+  const fresh = placeClosedNote(place);
+  if (old && fresh) old.replaceWith(fresh);
+  else if (old) old.remove();
+  else if (fresh) (root.querySelector('.place-closed') ?? category).after(fresh);
 }
 
 /** What's on at a place today, or on the previewed day. Nothing when nothing is on there. */
@@ -1409,6 +1469,7 @@ function replaceEvents(root: HTMLElement, place: Place, category: Element, focus
 function refreshFallbackEvents(): void {
   if (!fallbackPlace) return;
   const title = placeDetails.querySelector('h2')!;
+  replaceClosed(placeDetails, fallbackPlace, title.nextElementSibling!);
   replaceEvents(placeDetails, fallbackPlace, title.nextElementSibling!, title);
 }
 
@@ -1538,6 +1599,8 @@ function showPlaceDetails(place: Place): void {
   category.textContent = label;
   placeDetails.append(title, category);
   fallbackPlace = place;
+  const closedHere = placeClosedNote(place);
+  if (closedHere) placeDetails.append(closedHere);
   const eventsHere = placeEvents(place);
   if (eventsHere) placeDetails.append(eventsHere);
 
