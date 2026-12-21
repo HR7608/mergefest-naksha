@@ -1849,7 +1849,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
 
 /** Whether a closure is active at this place at the given time. */
 function isClosedNow(placeId: string, at = Date.now()): boolean {
-  return isClosedAt(closureWatch.at(placeId) ?? [], at);
+  return isClosedAt(closures.filter((c) => c.place === placeId), at);
 }
 
 /** Places open according to their hours, excluding places closed at the same time. */
