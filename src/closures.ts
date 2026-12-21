@@ -78,5 +78,10 @@ export function closureRows(closures: Closure[], places: Place[], now: number | 
   }));
 }
 
+/** Whether one of these closures is on at this time, so the place is closed. */
+export function isClosedAt(closures: Closure[], now: number): boolean {
+  return closures.some((closure) => Date.parse(closure.start) <= now && now < Date.parse(closure.end));
+}
+
 /** What the list of closures says: see `ListText` in today-list.ts. */
 export const closedText = { label: 'Closed', heading: closedHeading, rows: closureRows };

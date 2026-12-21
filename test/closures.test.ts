@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkClosures, closedHeading, closedNote, closureRows, type Closure } from '../src/closures.ts';
+import { checkClosures, closedHeading, closedNote, closureRows, isClosedAt, type Closure } from '../src/closures.ts';
 import { eventsOnDay, eventsToShow, groupByPlace, nextChange } from '../src/events.ts';
 import type { Place } from '../src/places.ts';
 
@@ -106,4 +106,13 @@ test('rows give the place name and the note, and keep a closure whose place is g
   const [row, gone] = closureRows([gate, { ...gate, place: 'old-gate' }], PLACES, at('2026-12-20T12:00+05:30'));
   assert.deepEqual([row!.title, row!.placeName, row!.time, row!.onNow], [gate.title, 'Main Gate', 'Closed until 8:00 pm', false]);
   assert.equal(gone!.placeName, undefined);
+});
+
+
+test('a place is closed only while a closure is on, so not before it starts or after it ends', () => {
+  assert.equal(isClosedAt([gate], at('2026-12-20T07:59+05:30')), false);
+  assert.equal(isClosedAt([gate], at('2026-12-20T08:00+05:30')), true);
+  assert.equal(isClosedAt([gate, fest], at('2026-12-20T20:00+05:30')), true);
+  assert.equal(isClosedAt([gate], at('2026-12-20T20:00+05:30')), false);
+  assert.equal(isClosedAt([], at('2026-12-20T12:00+05:30')), false);
 });

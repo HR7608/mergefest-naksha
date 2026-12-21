@@ -1549,7 +1549,6 @@ body {
   line-height: 1.35;
 }
 
-
 /* Says a place is closed, at the top of its popup or details. */
 .place-closed p {
   margin: 8px 0;
@@ -1562,6 +1561,7 @@ body {
 .place-closed a {
   color: inherit;
 }
+
 #print-picker {
   box-sizing: border-box;
   width: min(26rem, 94vw);
