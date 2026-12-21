@@ -8,22 +8,22 @@ import type { Place } from '../src/places.ts';
 const at = (iso: string) => Date.parse(iso);
 const IDS = new Set(['main-gate', 'century-gate']);
 
-// Made-up closures: the issue asks for no real ones.
-const gate: Closure = {
+// Made-up closures: the issue asks for no real ones. They have no id, as in closures.json.
+const gate = {
   title: 'Made-up gate closure',
   place: 'main-gate',
   start: '2026-12-20T08:00+05:30',
   end: '2026-12-20T20:00+05:30',
   reason: 'Made-up reason',
-};
-const fest: Closure = {
+} as Closure;
+const fest = {
   title: 'Made-up fest closure',
   place: 'century-gate',
   start: '2026-12-19T08:00+05:30',
   end: '2026-12-21T18:00+05:30',
   reason: 'Made-up fest',
   url: 'https://example.com/notice',
-};
+} as Closure;
 
 function place(id: string, name: string): Place {
   return { type: 'Feature', properties: { id, name, category: 'landmark' }, geometry: { type: 'Point', coordinates: [77.89, 29.866] } };
