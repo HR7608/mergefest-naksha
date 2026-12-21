@@ -1188,7 +1188,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
     for (const layer of basemap(mapRoot, isDark, places.features).layers) {
       if (!map.getLayer(layer.id) || !('paint' in layer) || !layer.paint) continue;
       for (const [name, value] of Object.entries(layer.paint)) {
-      map.setPaintProperty(layer.id, name as Parameters<MapLibreMap['setPaintProperty']>[1], value);
+        map.setPaintProperty(layer.id, name as Parameters<MapLibreMap['setPaintProperty']>[1], value);
       }
     }
   }
@@ -1210,7 +1210,7 @@ if (!supportsWebGL2(() => document.createElement('canvas'))) {
       map.setPaintProperty('place-labels', 'text-halo-color', isDark ? '#0c0c0c' : '#ffffff');
     }
     if (map.getLayer('event-rings')) {
-            map.setPaintProperty('event-rings', 'circle-stroke-color', isDark ? '#ffa94d' : '#c2410c');
+      map.setPaintProperty('event-rings', 'circle-stroke-color', isDark ? '#ffa94d' : '#c2410c');
     }
     if (map.getLayer('closed-rings')) {
       map.setPaintProperty('closed-rings', 'circle-stroke-color', isDark ? '#f87171' : '#b91c1c');
